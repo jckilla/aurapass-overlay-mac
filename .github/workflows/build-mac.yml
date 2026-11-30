@@ -56,16 +56,6 @@ jobs:
           pyinstaller --noconfirm --clean AuraPassAISolver_mac.spec
           ls -lh dist/
 
-      - name: Trim unused Qt translations & leaf plugins
-        run: |
-          APP="dist/AuraPass AI.app"
-          find "$APP" -iname "*translations*" -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -iname "QtPdf.framework" -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -iname "QtSvg.framework" -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -iname "QtNetwork.framework" -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -iname "QtOpenGL.framework" -exec rm -rf {} + 2>/dev/null || true
-          find "$APP" -type f \( -iname "*libqwebp*" -o -iname "*libqtiff*" -o -iname "*libqgif*" \) -delete 2>/dev/null || true
-
       - name: Ad-hoc codesign .app bundle
         run: |
           codesign --force --deep --sign - "dist/AuraPass AI.app"

@@ -13,20 +13,14 @@ a = Analysis(
     excludes=[
         'tkinter', 'unittest', 'pydoc',
         'PyQt6.QtNetwork', 'PyQt6.QtQml', 'PyQt6.QtQuick',
-        'PyQt6.QtMultimedia', 'PyQt6.QtWebEngineCore', 'PyQt6.QtSql', 'PyQt6.QtTest'
+        'PyQt6.QtMultimedia', 'PyQt6.QtWebEngineCore', 'PyQt6.QtSql',
+        'PyQt6.QtTest', 'PyQt6.QtPdf', 'PyQt6.QtSvg',
+        'PyQt6.QtOpenGL', 'PyQt6.QtDBus'
     ],
     noarchive=False,
     optimize=0,
 )
 
-DROP_BINARIES = (
-    'qtnetwork', 'qtpdf', 'qtsvg', 'qtopengl', 'qtdbus',
-    'libqoffscreen', 'libqminimal', 'libqwebp', 'libqtiff',
-    'libqicns', 'libqsvgicon', 'libqtuiotouchplugin',
-    'libqpdf', 'libqsvg', 'libqtga', 'libqwbmp', 'libqgif',
-    '_avif', '_webp'
-)
-a.binaries = [b for b in a.binaries if not any(d in b[0].lower() for d in DROP_BINARIES)]
 a.datas = [d for d in a.datas if 'translations' not in d[0].lower()]
 
 pyz = PYZ(a.pure)
@@ -39,7 +33,7 @@ exe = EXE(
     name='AuraPassAISolver',
     debug=False,
     bootloader_ignore_signals=False,
-    strip=True,
+    strip=False,
     upx=False,
     console=False,
     disable_windowed_traceback=False,
@@ -53,7 +47,7 @@ coll = COLLECT(
     exe,
     a.binaries,
     a.datas,
-    strip=True,
+    strip=False,
     upx=False,
     name='AuraPassAISolver',
 )
