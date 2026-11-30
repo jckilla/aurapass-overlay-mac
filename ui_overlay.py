@@ -260,21 +260,21 @@ class ResizableOverlayFrame(QWidget):
         self.size_lbl.setText(f"{w}×{h}px")
 
     def trigger_capture(self):
-        # Briefly hide control bar during pixel grab so overlay UI elements never obscure underlying text
-        self.control_bar.hide()
-        self.repaint()
-        QApplication.processEvents()
-
         pos = self.mapToGlobal(QPoint(0, 0))
         left = int(pos.x())
         top = int(pos.y())
         width = int(self.width())
         height = int(self.height())
 
-        self.capture_requested.emit((left, top, width, height))
+        # Briefly hide entire selection overlay so zero tint or border obscures the question pixels
+        self.hide()
+        QApplication.processEvents()
 
-        # Re-show control bar
-        self.control_bar.show()
+        try:
+            self.capture_requested.emit((left, top, width, height))
+        finally:
+            self.show()
+            self.control_bar.show()
 
     def get_handles(self) -> dict:
         w, h = self.width(), self.height()

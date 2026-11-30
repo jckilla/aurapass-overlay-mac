@@ -6,8 +6,8 @@ import tempfile
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QBuffer, QIODevice, QRect, Qt
 
-MAX_CAPTURE_DIM = 1024
-JPEG_QUALITY = 75
+MAX_CAPTURE_DIM = 1600
+JPEG_QUALITY = 88
 
 def check_mac_permissions() -> tuple[bool, bool]:
     """

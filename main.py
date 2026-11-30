@@ -1,8 +1,29 @@
+import os
 import sys
 import time
 import subprocess
 import requests
 from pathlib import Path
+
+# Ensure PyQt6 always discovers bundled Qt plugins & DLLs cleanly in frozen builds
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    _meipass = Path(sys._MEIPASS)
+    _qt6_dir = _meipass / "PyQt6" / "Qt6"
+    _plugins_dir = _qt6_dir / "plugins"
+    _platforms_dir = _plugins_dir / "platforms"
+    _qt6_bin = _qt6_dir / "bin"
+    if _plugins_dir.is_dir():
+        os.environ["QT_PLUGIN_PATH"] = str(_plugins_dir)
+    if _platforms_dir.is_dir():
+        os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(_platforms_dir)
+    if sys.platform == "win32" and hasattr(os, "add_dll_directory"):
+        for _d in (_meipass, _qt6_bin, _platforms_dir):
+            if _d.is_dir():
+                try:
+                    os.add_dll_directory(str(_d))
+                except Exception:
+                    pass
+
 import config
 import threading
 from PyQt6.QtCore import QObject, Qt, QTimer
@@ -262,19 +283,29 @@ class OverlayApp(QObject):
 
     def process_capture(self, bbox: tuple[int, int, int, int], is_retry: bool = False):
         """Triggered when user clicks 'Analyze' or presses Alt + S."""
-        # Reset click-through during capture so frame is normal
-        if self.overlay.is_click_through:
-            self.set_click_through(False)
-
         self.last_bbox = bbox
-        self.result_widget.position_next_to(self.overlay.geometry())
-        self.result_widget.set_loading()
-        
+
+        # Hide result_widget briefly if visible & overlapping capture box so it never covers question text
+        from PyQt6.QtCore import QRect
+        rw_was_hidden = False
+        if self.result_widget.isVisible() and self.result_widget.geometry().intersects(QRect(*bbox)):
+            self.result_widget.hide()
+            QApplication.processEvents()
+            rw_was_hidden = True
+
         try:
             _, img_bytes = capture_screen_region(bbox)
         except Exception as e:
+            if rw_was_hidden:
+                self.result_widget.show()
             self.result_widget.set_error(f"Screen capture failed: {str(e)}")
             return
+
+        # Reset click-through & show loading panel AFTER clean pixels are captured
+        if self.overlay.is_click_through:
+            self.set_click_through(False)
+        self.result_widget.position_next_to(self.overlay.geometry())
+        self.result_widget.set_loading()
 
         # Safely cancel and detach previous background worker WITHOUT destroying running QThread
         if self.current_worker and self.current_worker.isRunning():
