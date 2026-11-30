@@ -1,0 +1,90 @@
+name: Build AuraPass AI macOS App
+
+on:
+  push:
+    branches: [mac-build]
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate macOS .icns icon
+        run: |
+          mkdir -p AuraPass.iconset
+          sips -z 16 16     favicon.png --out AuraPass.iconset/icon_16x16.png
+          sips -z 32 32     favicon.png --out AuraPass.iconset/icon_16x16@2x.png
+          sips -z 32 32     favicon.png --out AuraPass.iconset/icon_32x32.png
+          sips -z 64 64     favicon.png --out AuraPass.iconset/icon_32x32@2x.png
+          sips -z 128 128   favicon.png --out AuraPass.iconset/icon_128x128.png
+          sips -z 256 256   favicon.png --out AuraPass.iconset/icon_128x128@2x.png
+          sips -z 256 256   favicon.png --out AuraPass.iconset/icon_256x256.png
+          sips -z 512 512   favicon.png --out AuraPass.iconset/icon_256x256@2x.png
+          sips -z 512 512   favicon.png --out AuraPass.iconset/icon_512x512.png
+          iconutil -c icns AuraPass.iconset -o AuraPass.icns
+
+      - name: Build AuraPass AI.app via PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean AuraPassAISolver_mac.spec
+          ls -lh dist/
+
+      - name: Trim unused Qt frameworks & plugins
+        run: |
+          APP="dist/AuraPass AI.app"
+          find "$APP" -iname "*translations*" -exec rm -rf {} + 2>/dev/null || true
+          find "$APP" -iname "*QtPdf*" -delete 2>/dev/null || true
+          find "$APP" -iname "*QtSvg*" -delete 2>/dev/null || true
+          find "$APP" -iname "*QtNetwork*" -delete 2>/dev/null || true
+          find "$APP" -iname "*QtOpenGL*" -delete 2>/dev/null || true
+          find "$APP" -iname "*libqwebp*" -delete 2>/dev/null || true
+          find "$APP" -iname "*libqtiff*" -delete 2>/dev/null || true
+          find "$APP" -iname "*libqgif*" -delete 2>/dev/null || true
+
+      - name: Ad-hoc codesign .app bundle
+        run: |
+          codesign --force --deep --sign - "dist/AuraPass AI.app"
+          codesign --verify --deep --strict --verbose=2 "dist/AuraPass AI.app"
+
+      - name: Smoke test compiled macOS binary launch
+        run: |
+          python -c '
+          import subprocess, time
+          p = subprocess.Popen(["dist/AuraPass AI.app/Contents/MacOS/AuraPassAISolver"])
+          time.sleep(3)
+          rc = p.poll()
+          print("MAC_APP_ALIVE:", rc is None, "RC:", rc)
+          if rc is None:
+              p.terminate()
+              p.wait(timeout=5)
+          else:
+              raise SystemExit(f"App exited prematurely with {rc}")
+          '
+
+      - name: Package .zip and .dmg installer
+        run: |
+          ditto -c -k --keepParent "dist/AuraPass AI.app" AuraPassAISolver-Mac.zip
+          mkdir -p dmg_stage
+          cp -R "dist/AuraPass AI.app" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "AuraPass AI" -srcfolder dmg_stage -ov -format UDZO AuraPassAI-Mac.dmg
+          ls -lh AuraPassAISolver-Mac.zip AuraPassAI-Mac.dmg
+
+      - name: Upload macOS builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurapass-mac-builds
+          path: |
+            AuraPassAISolver-Mac.zip
+            AuraPassAI-Mac.dmg
