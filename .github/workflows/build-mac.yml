@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          - runner: macos-latest
             arch_label: AppleSilicon
           - runner: macos-15-intel
             arch_label: Intel
@@ -34,16 +34,21 @@ jobs:
 
       - name: Generate macOS .icns icon
         run: |
-          mkdir -p AuraPass.iconset
-          sips -z 16 16     favicon.png --out AuraPass.iconset/icon_16x16.png
-          sips -z 32 32     favicon.png --out AuraPass.iconset/icon_16x16@2x.png
-          sips -z 32 32     favicon.png --out AuraPass.iconset/icon_32x32.png
-          sips -z 64 64     favicon.png --out AuraPass.iconset/icon_32x32@2x.png
-          sips -z 128 128   favicon.png --out AuraPass.iconset/icon_128x128.png
-          sips -z 256 256   favicon.png --out AuraPass.iconset/icon_128x128@2x.png
-          sips -z 256 256   favicon.png --out AuraPass.iconset/icon_256x256.png
-          sips -z 512 512   favicon.png --out AuraPass.iconset/icon_256x256@2x.png
-          sips -z 512 512   favicon.png --out AuraPass.iconset/icon_512x512.png
+          python -c "
+          import os
+          from PIL import Image
+          os.makedirs('AuraPass.iconset', exist_ok=True)
+          img = Image.open('favicon.png').convert('RGBA')
+          sizes = [
+              (16, 'icon_16x16.png'), (32, 'icon_16x16@2x.png'),
+              (32, 'icon_32x32.png'), (64, 'icon_32x32@2x.png'),
+              (128, 'icon_128x128.png'), (256, 'icon_128x128@2x.png'),
+              (256, 'icon_256x256.png'), (512, 'icon_256x256@2x.png'),
+              (512, 'icon_512x512.png'), (1024, 'icon_512x512@2x.png'),
+          ]
+          for sz, fname in sizes:
+              img.resize((sz, sz), Image.Resampling.LANCZOS).save(os.path.join('AuraPass.iconset', fname), format='PNG')
+          "
           iconutil -c icns AuraPass.iconset -o AuraPass.icns
 
       - name: Build AuraPass AI.app via PyInstaller
