@@ -2,12 +2,23 @@ name: Build AuraPass AI macOS App
 
 on:
   push:
-    branches: [mac-build]
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-mac:
-    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch_label: AppleSilicon
+          - runner: macos-15-intel
+            arch_label: Intel
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +73,7 @@ jobs:
           python -c '
           import subprocess, time
           p = subprocess.Popen(["dist/AuraPass AI.app/Contents/MacOS/AuraPassAISolver"])
-          time.sleep(3)
+          time.sleep(4)
           rc = p.poll()
           print("MAC_APP_ALIVE:", rc is None, "RC:", rc)
           if rc is None:
@@ -74,17 +85,37 @@ jobs:
 
       - name: Package .zip and .dmg installer
         run: |
-          ditto -c -k --keepParent "dist/AuraPass AI.app" AuraPassAISolver-Mac.zip
+          ZIP_NAME="AuraPassAI-Mac-${{ matrix.arch_label }}.zip"
+          DMG_NAME="AuraPassAI-Mac-${{ matrix.arch_label }}.dmg"
+          ditto -c -k --keepParent "dist/AuraPass AI.app" "$ZIP_NAME"
           mkdir -p dmg_stage
           cp -R "dist/AuraPass AI.app" dmg_stage/
           ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "AuraPass AI" -srcfolder dmg_stage -ov -format UDZO AuraPassAI-Mac.dmg
-          ls -lh AuraPassAISolver-Mac.zip AuraPassAI-Mac.dmg
+          hdiutil create -volname "AuraPass AI" -srcfolder dmg_stage -ov -format UDZO "$DMG_NAME"
+          ls -lh "$ZIP_NAME" "$DMG_NAME"
 
-      - name: Upload macOS builds
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aurapass-mac-builds
+          name: aurapass-mac-${{ matrix.arch_label }}
           path: |
-            AuraPassAISolver-Mac.zip
-            AuraPassAI-Mac.dmg
+            AuraPassAI-Mac-${{ matrix.arch_label }}.zip
+            AuraPassAI-Mac-${{ matrix.arch_label }}.dmg
+
+  publish-release:
+    needs: build-mac
+    if: ${{ always() && (needs.build-mac.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update v1.1.0 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh artifacts/
+          gh release delete v1.1.0 --yes --cleanup-tag 2>/dev/null || true
+          gh release create v1.1.0 artifacts/* --title "AuraPass AI v1.1.0 (macOS)" --notes "Native macOS app builds for Apple Silicon (M1-M4) and Intel Macs."
