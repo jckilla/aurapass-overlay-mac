@@ -110,5 +110,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh artifacts/
-          gh release delete v1.1.0 --yes --cleanup-tag 2>/dev/null || true
-          gh release create v1.1.0 artifacts/* --title "AuraPass AI v1.1.0 (macOS)" --notes "Native macOS app builds for Apple Silicon (M1-M4) and Intel Macs."
+          gh release delete v1.1.0 -R "${{ github.repository }}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create v1.1.0 artifacts/* -R "${{ github.repository }}" --target main --title "AuraPass AI v1.1.0 (macOS)" --notes "Native macOS app builds for Apple Silicon (M1-M4) and Intel Macs."
